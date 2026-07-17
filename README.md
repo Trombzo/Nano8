@@ -31,11 +31,11 @@ The ISA uses a clean **3‑bit opcode space** (000–111) within a uniform **16-
 |--------|--------|----------|-------------|
 | 0x2    | 010    | ADD Rd, Rs | `Rd = Rd + Rs` (ALU Flags updated). Subtraction can be cleanly emulated in software via Two's Complement math. |
 
-### 5. Control Flow & System Calls
+### 5. Control Flow & Function Call Execution
 | Opcode | Binary | Mnemonic | Description |
 |--------|--------|----------|-------------|
 | 0x0    | 000    | JZ Rc, Rt | **Jump if Zero:** If `Rc` is zero, copy the address from register `Rt` into the Program Counter. Unconditional branch `JMP` is achieved by pairing `JZ` with a hardwired zero register (`R0`). |
-| 0x7    | 111    | TRAP vector | **Trap:** Fire a software interrupt vector to trigger OS or hardware platform subroutines, replacing the restrictive legacy `HLT` execution freeze. |
+| 0x7    | 111    | JAL Rd, Rt | **Jump and Link:** Save the return address ($PC + 1$) into link register `Rd`, then copy the destination address from register `Rt` into the Program Counter to branch into a function subroutine. |
 
 ---
 
@@ -50,7 +50,7 @@ The ISA uses a clean **3‑bit opcode space** (000–111) within a uniform **16-
 | `100`           | 0x4          | **LDR R_low, addr** | Load from memory slot (0–1023) into lower register (R0–R7). |
 | `101`           | 0x5          | **STR R_low, addr** | Store lower register (R0–R7) value into memory slot (0–1023). |
 | `110`           | 0x6          | **MOV Rd, Rs** | Move/Copy register contents across all 64 general-purpose registers. |
-| `111`           | 0x7          | **TRAP vector** | Trap: Fire a software interrupt vector to trigger OS/hardware subroutines and system hooks. |
+| `111`           | 0x7          | **JAL Rd, Rt** | Jump and Link: Save return path ($PC + 1$) to link register `Rd` and branch to address in `Rt`. |
 
 ---
 
@@ -60,7 +60,7 @@ The ISA uses a clean **3‑bit opcode space** (000–111) within a uniform **16-
 - **Register Fields (`Rd`, `Rs`, `Rc`, `Rt`)**: 6 bits each, supporting 64 general-purpose registers (`R0`–`R63`).
 - **Memory Reach (`LDR`/`STR`)**: Constrained to the lower 8 registers (`R0`–`R7`, 3 bits) to leave 10 bits for direct allocation of 1024 slots in RAM.
 - **The Minimalist ALU**: By eliminating the dedicated hardware subtraction unit (`SUB`), the physical silicon layout is minimized. Subtractions are efficiently executed in software using Two's Complement math (bitwise inversion and adding 1) using the remaining `ADD` instruction.
-- **Function Execution Hook**: Function calls and deeply nested call stacks are natively simulated in software by utilizing one general-purpose register as a Stack Pointer (`SP`) and another as a Link Register (`LR`) to manage breadcrumb return paths dynamically through `STR`, `LDR`, and zero-forced `JZ` instructions.
+- **Pure Register Function Calls (`JAL`)**: Function execution loops and subroutines bypass memory bottlenecks entirely. `JAL` writes the return execution path straight to a register (`Rd`) in a single clock cycle. Returning from the subroutine is natively achieved via a zero-forced unconditional register-indirect `JZ` instruction pointing back to that link register. Nested stacks can still be managed in software via `STR` and `LDR` on the designated link register.
 
 ---
 
